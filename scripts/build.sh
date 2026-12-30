@@ -22,7 +22,6 @@ cd "$WORKDIR"
 
 echo "Using supplied OWW 0.86.5 source archive:"
 sha256sum "$ARCHIVE"
-tar -tzf "$ARCHIVE" | head -n 5
 tar -xzf "$ARCHIVE"
 
 SRC_DIR="$(find . -mindepth 1 -maxdepth 1 -type d -name 'oww*' | head -n 1)"
@@ -41,14 +40,34 @@ strip /out/owwnogui
 
 file /out/owwnogui | tee /out/file.txt
 readelf -h /out/owwnogui > /out/elf-header.txt
+readelf -l /out/owwnogui > /out/program-headers.txt
 readelf -A /out/owwnogui > /out/arm-attributes.txt
 readelf --version-info /out/owwnogui > /out/symbol-versions.txt
-objdump -p /out/owwnogui | grep NEEDED > /out/needed-libraries.txt || true
-ldd /out/owwnogui | tee /out/linked-libraries.txt
-if grep -q 'not found' /out/linked-libraries.txt; then
-  echo "One or more runtime libraries are missing in the target build environment." >&2
+readelf -d /out/owwnogui > /out/dynamic-section.txt
+readelf -d /out/owwnogui |
+  sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p' > /out/needed-libraries.txt
+
+# ldd is unreliable when an ARM executable is inspected through QEMU user
+# emulation on an x86 GitHub runner. Resolve DT_NEEDED entries against the
+# target rootfs library cache instead.
+: > /out/linked-libraries.txt
+while IFS= read -r library; do
+  [ -n "$library" ] || continue
+  resolved="$(ldconfig -p 2>/dev/null |
+    awk -v wanted="$library" '$1 == wanted { sub(/^.*=> /, ""); print; exit }')"
+  if [ -z "$resolved" ] || [ ! -e "$resolved" ]; then
+    echo "Required target library is not available: $library" >&2
+    exit 1
+  fi
+  printf '%s => %s\n' "$library" "$resolved" | tee -a /out/linked-libraries.txt
+done < /out/needed-libraries.txt
+
+INTERPRETER="$(sed -n 's/.*Requesting program interpreter: \(.*\)]/\1/p' /out/program-headers.txt | head -n 1)"
+if [ -z "$INTERPRETER" ] || [ ! -e "$INTERPRETER" ]; then
+  echo "ARM hard-float dynamic loader is missing: ${INTERPRETER:-not declared}" >&2
   exit 1
 fi
+printf '%s\n' "$INTERPRETER" > /out/interpreter.txt
 
 grep -q 'Tag_CPU_arch: v6' /out/arm-attributes.txt || {
   echo "Output does not advertise ARMv6 CPU attributes." >&2
@@ -65,14 +84,25 @@ grep -q 'Tag_ABI_VFP_args: VFP registers' /out/arm-attributes.txt || {
   cat /out/arm-attributes.txt >&2
   exit 1
 }
+case "$INTERPRETER" in
+  /lib/ld-linux-armhf.so.3) ;;
+  *) echo "Unexpected ARM interpreter: $INTERPRETER" >&2; exit 1 ;;
+esac
+
+MAX_GLIBC="$(grep -oE 'GLIBC_[0-9]+(\.[0-9]+)*' /out/symbol-versions.txt | sort -Vu | tail -n 1 || true)"
+if [ -z "$MAX_GLIBC" ] ||
+   [ "$(printf '%s\n' "$MAX_GLIBC" GLIBC_2.13 | sort -V | tail -n 1)" != "GLIBC_2.13" ]; then
+  echo "GLIBC requirement is newer than the target's GLIBC 2.13: ${MAX_GLIBC:-not detected}" >&2
+  exit 1
+fi
 
 if [ "$USB_SUPPORT" = "yes" ]; then
-  grep -q 'libusb-0.1.so.4' /out/needed-libraries.txt || {
+  grep -qx 'libusb-0.1.so.4' /out/needed-libraries.txt || {
     echo "USB selected, but libusb-0.1.so.4 is not linked." >&2
     exit 1
   }
 else
-  if grep -q 'libusb-0.1.so.4' /out/needed-libraries.txt; then
+  if grep -qx 'libusb-0.1.so.4' /out/needed-libraries.txt; then
     echo "USB disabled, but libusb is still linked." >&2
     exit 1
   fi
@@ -85,5 +115,8 @@ Target: Raspbian Wheezy ARMv6 hard-float
 Compiler: $(gcc --version | head -n 1)
 CFLAGS: $CFLAGS
 Configure: --disable-gui
+Dynamic loader: $INTERPRETER
+Maximum GLIBC requirement: $MAX_GLIBC
+Runtime dependency check: all DT_NEEDED libraries resolved in target rootfs
 EOF
 echo "Build finished."
