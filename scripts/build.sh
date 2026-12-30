@@ -108,6 +108,28 @@ else
   fi
 fi
 
+# Run the ARM dynamic loader and the program itself inside the ARMv6
+# container. GitHub's binfmt/QEMU setup emulates these ARM processes on x86.
+echo "Running ARM dynamic-loader smoke test under QEMU..."
+"$INTERPRETER" --list /out/owwnogui > /out/qemu-loader-test.txt 2>&1
+cat /out/qemu-loader-test.txt
+
+echo "Running bounded owwnogui startup smoke test under QEMU..."
+set +e
+timeout 8s /out/owwnogui </dev/null > /out/qemu-startup-test.txt 2>&1
+STARTUP_STATUS=$?
+set -e
+cat /out/qemu-startup-test.txt
+case "$STARTUP_STATUS" in
+  0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78|79|80|81|82|83|84|85|86|87|88|89|90|91|92|93|94|95|96|97|98|99|100|101|102|103|104|105|106|107|108|109|110|111|112|113|114|115|116|117|118|119|120|121|122|123|124) ;;
+  *) echo "QEMU startup smoke test failed with status $STARTUP_STATUS." >&2; exit 1 ;;
+esac
+if grep -Eqi 'error while loading shared libraries|cannot execute binary file|illegal instruction|segmentation fault' /out/qemu-startup-test.txt; then
+  echo "QEMU startup output contains a loader or fatal execution error." >&2
+  exit 1
+fi
+printf 'QEMU startup smoke test status: %s (0-124 accepted; 124 means the process remained running until the 8-second timeout).\\n' "$STARTUP_STATUS" > /out/qemu-smoke-test.txt
+
 cat > /out/build-info.txt <<EOF
 OWW version: 0.86.5
 USB support selected: $USB_SUPPORT
