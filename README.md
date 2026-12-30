@@ -1,6 +1,9 @@
 # OWW 0.86.5 – Raspberry Pi ARMv6 build
 
-This repository builds the historical **OWW 0.86.5** source as `owwnogui`
+**Original project:** [One-wire weather – OWW](https://oww.sourceforge.net/)
+
+This repository is an independent legacy build setup; it is not the original
+OWW project and is not an official upstream release. It builds the historical **OWW 0.86.5** source as `owwnogui`
 for the BCM2708 / ARM1176 generation: 32-bit ARMv6, VFPv2, hard-float ABI,
 and a Raspbian Wheezy-compatible userspace.
 
