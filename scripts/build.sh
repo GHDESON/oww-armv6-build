@@ -128,7 +128,7 @@ if grep -Eqi 'error while loading shared libraries|cannot execute binary file|il
   echo "QEMU startup output contains a loader or fatal execution error." >&2
   exit 1
 fi
-printf 'QEMU startup smoke test status: %s (0-124 accepted; 124 means the process remained running until the 8-second timeout).\\n' "$STARTUP_STATUS" > /out/qemu-smoke-test.txt
+printf 'QEMU startup smoke test status: %s (0-124 accepted; 124 means the process remained running until the 8-second timeout).\n' "$STARTUP_STATUS" > /out/qemu-smoke-test.txt
 
 cat > /out/build-info.txt <<EOF
 OWW version: 0.86.5
@@ -140,5 +140,6 @@ Configure: --disable-gui
 Dynamic loader: $INTERPRETER
 Maximum GLIBC requirement: $MAX_GLIBC
 Runtime dependency check: all DT_NEEDED libraries resolved in target rootfs
+QEMU smoke test: ARM loader and bounded program startup executed
 EOF
 echo "Build finished."
