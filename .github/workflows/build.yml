@@ -1,0 +1,58 @@
+name: Build OWW 0.86.5 for Raspberry Pi ARMv6
+
+on:
+  workflow_dispatch:
+    inputs:
+      usb_support:
+        description: "USB support for DS9490R"
+        type: choice
+        required: true
+        default: "no"
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU for ARM
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ARMv6 Raspbian Wheezy builder image
+        run: |
+          docker buildx build \
+            --platform linux/arm/v6 \
+            --load \
+            --tag oww-raspbian-wheezy-builder:local \
+            .
+
+      - name: Compile OWW 0.86.5
+        env:
+          USB_SUPPORT: ${{ inputs.usb_support }}
+        run: |
+          mkdir -p dist
+          docker run --rm \
+            --platform linux/arm/v6 \
+            --env USB_SUPPORT="${USB_SUPPORT}" \
+            --volume "${PWD}/dist:/out" \
+            oww-raspbian-wheezy-builder:local
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oww-0.86.5-armv6-usb-${{ inputs.usb_support }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
