@@ -22,12 +22,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Download original OWW 0.86.5 source
+      - name: Download original OWW 0.86.5 source from SourceForge
         run: |
-          curl --fail --location --retry 3 \
-            https://distfiles.gentoo.org/distfiles/bd/oww-0.86.5.tar.gz \
+          curl --fail --location --retry 3 --retry-all-errors \
+            'http://downloads.sourceforge.net/project/oww/oww/0.86.5/oww-0.86.5.tar.gz?r=http%3A%2F%2Fsourceforge.net%2Fprojects%2Foww%2Ffiles%2Foww%2F0.86.5%2F&ts=1418374605&use_mirror=cznic' \
             --output oww-0.86.5.tar.gz
-          sha256sum oww-0.86.5.tar.gz
+          echo "d374cfb421b8a421acd3d049b3ec6113e25ebfdf31a973143ee05ac69a8a30d6  oww-0.86.5.tar.gz" | sha256sum --check
 
       - name: Set up QEMU for ARM
         uses: docker/setup-qemu-action@v3
