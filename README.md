@@ -1,5 +1,51 @@
-# OWW 0.86.5 ARMv6 build
+# OWW 0.86.5 – Raspberry Pi ARMv6 build
 
-GitHub Actions build pipeline for the historical OWW 0.86.5 release, targeting 32-bit ARM hard-float Raspberry Pi systems. The workflow will offer a manual USB support choice for DS9490R.
+This repository builds the historical **OWW 0.86.5** source as `owwnogui`
+for the BCM2708 / ARM1176 generation: 32-bit ARMv6, VFPv2, hard-float ABI,
+and a Raspbian Wheezy-compatible userspace.
 
-Build scripts and target ABI checks are being added in subsequent commits.
+The build runs on GitHub-hosted runners. The Raspberry Pi is not used as a
+build machine.
+
+## Run a build
+
+1. Open **Actions**.
+2. Select **Build OWW 0.86.5 for Raspberry Pi ARMv6**.
+3. Click **Run workflow**.
+4. Choose `usb_support`:
+   - `no`: build without libusb support.
+   - `yes`: install libusb-0.1 development files for the DS9490R path.
+5. Download the artifact from the completed workflow run.
+
+The artifact includes `owwnogui` and reports for the ELF header, ARM
+attributes, required symbol versions, linked libraries, and build setup.
+
+## Why Raspbian, not Debian armhf?
+
+The original Pi is ARMv6. Debian Wheezy's official `armhf` binaries target
+ARMv7 and are not suitable for this processor. Raspbian's Wheezy armhf port
+was specifically compiled for ARMv6 plus VFP and the hard-float ABI.
+
+The container uses a historical Raspbian Wheezy ARM hard-float root filesystem
+under QEMU. The build sets `-march=armv6 -mfpu=vfp -mfloat-abi=hard`
+explicitly. This is intended to match the CPU/ABI facts collected from the
+target Pi; the produced binary still requires a runtime test on the device.
+
+## Source
+
+The workflow downloads the unmodified `oww-0.86.5.tar.gz` archive from the
+Gentoo distfiles mirror. The source version is fixed at 0.86.5.
+
+## Validation and limitations
+
+A successful compile is not sufficient proof of compatibility. The workflow
+checks that the output advertises ARMv6 and the hard-float VFP calling
+convention, and verifies the presence or absence of the legacy
+`libusb-0.1.so.4` dependency according to the selected option.
+
+After download, compare the reports with the Pi's installed libraries and
+test the executable on the actual device before replacing the existing binary.
+This project has not yet passed its first complete GitHub Actions run.
+
+Raspbian Wheezy and its package repositories are end-of-life. The container
+is for reproducible legacy builds only, not for internet-facing services.
