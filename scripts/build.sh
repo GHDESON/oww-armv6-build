@@ -44,9 +44,19 @@ readelf -h /out/owwnogui > /out/elf-header.txt
 readelf -A /out/owwnogui > /out/arm-attributes.txt
 readelf --version-info /out/owwnogui > /out/symbol-versions.txt
 objdump -p /out/owwnogui | grep NEEDED > /out/needed-libraries.txt || true
+ldd /out/owwnogui | tee /out/linked-libraries.txt
+if grep -q 'not found' /out/linked-libraries.txt; then
+  echo "One or more runtime libraries are missing in the target build environment." >&2
+  exit 1
+fi
 
 grep -q 'Tag_CPU_arch: v6' /out/arm-attributes.txt || {
   echo "Output does not advertise ARMv6 CPU attributes." >&2
+  cat /out/arm-attributes.txt >&2
+  exit 1
+}
+grep -q 'Tag_FP_arch: VFPv2' /out/arm-attributes.txt || {
+  echo "Output does not advertise VFPv2." >&2
   cat /out/arm-attributes.txt >&2
   exit 1
 }
