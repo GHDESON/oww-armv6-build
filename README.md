@@ -3,9 +3,9 @@
 **Original project:** [One-wire weather – OWW](https://oww.sourceforge.net/)
 
 This repository is an independent legacy build setup; it is not the original
-OWW project and is not an official upstream release. It builds the historical **OWW 0.86.5** source as `owwnogui`
-for the BCM2708 / ARM1176 generation: 32-bit ARMv6, VFPv2, hard-float ABI,
-and a Raspbian Wheezy-compatible userspace.
+OWW project and is not an official upstream release. It builds the historical
+**OWW 0.86.5** source as `owwnogui` for the BCM2708 / ARM1176 generation:
+32-bit ARMv6, VFPv2, hard-float ABI, and a Raspbian Wheezy-compatible userspace.
 
 The build runs on GitHub-hosted runners. The Raspberry Pi is not used as a
 build machine.
@@ -51,10 +51,10 @@ all ELF `DT_NEEDED` libraries resolve in the target root filesystem, and
 verifies the GLIBC symbol-version requirement is no newer than GLIBC 2.13.
 It also verifies the presence or absence of the legacy
 `libusb-0.1.so.4` dependency according to the selected option. Finally,
-the workflow runs the target ARM dynamic loader and performs a bounded
-`owwnogui` startup smoke test inside the ARMv6 container under QEMU. The
-smoke test catches loader failures and fatal execution signals; it does not
-emulate a DS9490R or prove that sensor readings work.
+the workflow starts `owwnogui` directly inside the ARMv6 container under
+QEMU, with an eight-second limit. This exercises the ARM binary and dynamic
+loader and catches startup failures and fatal signals. It does not emulate
+a DS9490R or prove that sensor readings work.
 
 The dependency check deliberately uses ELF metadata plus the target
 root filesystem's library cache rather than `ldd`. Running `ldd` on an ARM
