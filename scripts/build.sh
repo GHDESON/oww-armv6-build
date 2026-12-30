@@ -7,8 +7,6 @@ case "$USB_SUPPORT" in
   *) echo "USB_SUPPORT must be yes or no" >&2; exit 2 ;;
 esac
 
-# Raspbian Wheezy's native compiler defaults are ARMv6 hard-float.
-# Keep the flags explicit so the intended target is visible in the logs.
 export CFLAGS="${CFLAGS:-} -O2 -march=armv6 -mfpu=vfp -mfloat-abi=hard"
 
 if [ "$USB_SUPPORT" = "yes" ]; then
@@ -17,13 +15,13 @@ if [ "$USB_SUPPORT" = "yes" ]; then
 fi
 
 WORKDIR=/tmp/oww-build
+ARCHIVE=/input/oww-0.86.5.tar.gz
 mkdir -p "$WORKDIR" /out
+test -s "$ARCHIVE"
 cd "$WORKDIR"
 
-ARCHIVE=oww-0.86.5.tar.gz
-URL=http://distfiles.gentoo.org/distfiles/bd/oww-0.86.5.tar.gz
-echo "Fetching upstream OWW 0.86.5 source archive..."
-wget -O "$ARCHIVE" "$URL"
+echo "Using supplied OWW 0.86.5 source archive:"
+sha256sum "$ARCHIVE"
 tar -tzf "$ARCHIVE" | head -n 5
 tar -xzf "$ARCHIVE"
 
@@ -34,10 +32,7 @@ if [ -z "$SRC_DIR" ]; then
 fi
 cd "$SRC_DIR"
 
-echo "Configuring OWW 0.86.5 (GUI disabled)..."
 ./configure --disable-gui
-
-echo "Building owwnogui..."
 make -C src owwnogui
 
 test -x src/owwnogui
@@ -50,25 +45,25 @@ readelf -A /out/owwnogui > /out/arm-attributes.txt
 readelf --version-info /out/owwnogui > /out/symbol-versions.txt
 objdump -p /out/owwnogui | grep NEEDED > /out/needed-libraries.txt || true
 
-if ! grep -q 'Tag_CPU_arch: v6' /out/arm-attributes.txt; then
-  echo "The output does not advertise ARMv6 CPU attributes." >&2
+grep -q 'Tag_CPU_arch: v6' /out/arm-attributes.txt || {
+  echo "Output does not advertise ARMv6 CPU attributes." >&2
   cat /out/arm-attributes.txt >&2
   exit 1
-fi
-if ! grep -q 'Tag_ABI_VFP_args: VFP registers' /out/arm-attributes.txt; then
-  echo "The output does not advertise the hard-float VFP calling convention." >&2
+}
+grep -q 'Tag_ABI_VFP_args: VFP registers' /out/arm-attributes.txt || {
+  echo "Output does not advertise hard-float VFP calling convention." >&2
   cat /out/arm-attributes.txt >&2
   exit 1
-fi
+}
 
 if [ "$USB_SUPPORT" = "yes" ]; then
-  if ! grep -q 'libusb-0.1.so.4' /out/needed-libraries.txt; then
-    echo "USB was selected, but libusb-0.1.so.4 is not a linked dependency." >&2
+  grep -q 'libusb-0.1.so.4' /out/needed-libraries.txt || {
+    echo "USB selected, but libusb-0.1.so.4 is not linked." >&2
     exit 1
-  fi
+  }
 else
   if grep -q 'libusb-0.1.so.4' /out/needed-libraries.txt; then
-    echo "USB was disabled, but libusb is still linked." >&2
+    echo "USB disabled, but libusb is still linked." >&2
     exit 1
   fi
 fi
@@ -81,5 +76,4 @@ Compiler: $(gcc --version | head -n 1)
 CFLAGS: $CFLAGS
 Configure: --disable-gui
 EOF
-
-echo "Build finished. Inspect the reports in /out before installing."
+echo "Build finished."
