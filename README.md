@@ -17,8 +17,9 @@ build machine.
    - `yes`: install libusb-0.1 development files for the DS9490R path.
 5. Download the artifact from the completed workflow run.
 
-The artifact includes `owwnogui` and reports for the ELF header, ARM
-attributes, required symbol versions, linked libraries, and build setup.
+The artifact includes `owwnogui` and reports for the ELF header, program
+headers, ARM attributes, required symbol versions, dynamic dependencies,
+resolved target libraries, and build setup.
 
 ## Why Raspbian, not Debian armhf?
 
@@ -38,14 +39,24 @@ Gentoo distfiles mirror. The source version is fixed at 0.86.5.
 
 ## Validation and limitations
 
-A successful compile is not sufficient proof of compatibility. The workflow
-checks that the output advertises ARMv6 and the hard-float VFP calling
-convention, and verifies the presence or absence of the legacy
+The workflow checks that the output advertises ARMv6 and the hard-float VFP
+calling convention, verifies the ARM hard-float dynamic loader, checks that
+all ELF `DT_NEEDED` libraries resolve in the target root filesystem, and
+verifies the GLIBC symbol-version requirement is no newer than GLIBC 2.13.
+It also verifies the presence or absence of the legacy
 `libusb-0.1.so.4` dependency according to the selected option.
 
-After download, compare the reports with the Pi's installed libraries and
-test the executable on the actual device before replacing the existing binary.
-This project has not yet passed its first complete GitHub Actions run.
+The dependency check deliberately uses ELF metadata plus the target
+root filesystem's library cache rather than `ldd`. Running `ldd` on an ARM
+binary under QEMU user emulation on an x86 runner can misleadingly report
+"not a dynamic executable"; that message is not a reliable diagnosis here.
+
+A successful compile and static ABI checks are not proof of runtime
+compatibility or device functionality. Test the executable on the actual
+Raspberry Pi before replacing the existing binary.
+
+See [the comparison report](reports/build-comparison.md) for the comparison
+with the supplied historical reference binaries.
 
 Raspbian Wheezy and its package repositories are end-of-life. The container
 is for reproducible legacy builds only, not for internet-facing services.
