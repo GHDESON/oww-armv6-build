@@ -35,7 +35,10 @@ target Pi; the produced binary still requires a runtime test on the device.
 ## Source
 
 The workflow downloads the unmodified `oww-0.86.5.tar.gz` archive from the
-Gentoo distfiles mirror. The source version is fixed at 0.86.5.
+original SourceForge download URL supplied for this project. It verifies the
+archive against the pinned SHA-256 checksum
+`d374cfb421b8a421acd3d049b3ec6113e25ebfdf31a973143ee05ac69a8a30d6`
+before compiling. The source version is fixed at 0.86.5.
 
 ## Validation and limitations
 
@@ -44,7 +47,11 @@ calling convention, verifies the ARM hard-float dynamic loader, checks that
 all ELF `DT_NEEDED` libraries resolve in the target root filesystem, and
 verifies the GLIBC symbol-version requirement is no newer than GLIBC 2.13.
 It also verifies the presence or absence of the legacy
-`libusb-0.1.so.4` dependency according to the selected option.
+`libusb-0.1.so.4` dependency according to the selected option. Finally,
+the workflow runs the target ARM dynamic loader and performs a bounded
+`owwnogui` startup smoke test inside the ARMv6 container under QEMU. The
+smoke test catches loader failures and fatal execution signals; it does not
+emulate a DS9490R or prove that sensor readings work.
 
 The dependency check deliberately uses ELF metadata plus the target
 root filesystem's library cache rather than `ldd`. Running `ldd` on an ARM
