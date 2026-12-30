@@ -22,6 +22,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Download original OWW 0.86.5 source
+        run: |
+          curl --fail --location --retry 3 \
+            https://distfiles.gentoo.org/distfiles/bd/oww-0.86.5.tar.gz \
+            --output oww-0.86.5.tar.gz
+          sha256sum oww-0.86.5.tar.gz
+
       - name: Set up QEMU for ARM
         uses: docker/setup-qemu-action@v3
         with:
@@ -46,6 +53,7 @@ jobs:
           docker run --rm \
             --platform linux/arm/v6 \
             --env USB_SUPPORT="${USB_SUPPORT}" \
+            --volume "${PWD}/oww-0.86.5.tar.gz:/input/oww-0.86.5.tar.gz:ro" \
             --volume "${PWD}/dist:/out" \
             oww-raspbian-wheezy-builder:local
 
