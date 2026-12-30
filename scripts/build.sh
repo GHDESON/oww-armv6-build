@@ -108,19 +108,16 @@ else
   fi
 fi
 
-# Run the ARM dynamic loader and the program itself inside the ARMv6
-# container. GitHub's binfmt/QEMU setup emulates these ARM processes on x86.
-echo "Running ARM dynamic-loader smoke test under QEMU..."
-"$INTERPRETER" --list /out/owwnogui > /out/qemu-loader-test.txt 2>&1
-cat /out/qemu-loader-test.txt
-
+# Execute the ARM binary directly. The registered binfmt handler invokes
+# QEMU for ARM inside this ARMv6 container. Do not call the old Wheezy
+# dynamic loader with modern glibc-only options such as "--list".
 echo "Running bounded owwnogui startup smoke test under QEMU..."
 set +e
 timeout 8s /out/owwnogui </dev/null > /out/qemu-startup-test.txt 2>&1
 STARTUP_STATUS=$?
 set -e
 cat /out/qemu-startup-test.txt
-if [ "$STARTUP_STATUS" -lt 0 ] || [ "$STARTUP_STATUS" -gt 124 ]; then
+if [ "$STARTUP_STATUS" -eq 126 ] || [ "$STARTUP_STATUS" -eq 127 ] || [ "$STARTUP_STATUS" -ge 128 ]; then
   echo "QEMU startup smoke test failed with status $STARTUP_STATUS." >&2
   exit 1
 fi
@@ -128,7 +125,7 @@ if grep -Eqi 'error while loading shared libraries|cannot execute binary file|il
   echo "QEMU startup output contains a loader or fatal execution error." >&2
   exit 1
 fi
-printf 'QEMU startup smoke test status: %s (0-124 accepted; 124 means the process remained running until the 8-second timeout).\n' "$STARTUP_STATUS" > /out/qemu-smoke-test.txt
+printf 'QEMU startup smoke test status: %s (124 means the process remained running until the 8-second timeout).\n' "$STARTUP_STATUS" > /out/qemu-smoke-test.txt
 
 cat > /out/build-info.txt <<EOF
 OWW version: 0.86.5
@@ -140,6 +137,6 @@ Configure: --disable-gui
 Dynamic loader: $INTERPRETER
 Maximum GLIBC requirement: $MAX_GLIBC
 Runtime dependency check: all DT_NEEDED libraries resolved in target rootfs
-QEMU smoke test: ARM loader and bounded program startup executed
+QEMU smoke test: bounded ARM program startup executed
 EOF
 echo "Build finished."
